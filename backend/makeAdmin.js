@@ -1,0 +1,2 @@
+const {init,q,db}=require('./config/schema');
+(async()=>{await init();const email=process.argv[2]?.trim().toLowerCase();if(!email)throw Error('Usage: npm run admin -- your@email.com');const result=await q("UPDATE Users SET role='admin' WHERE lower(email)=?",[email]);if(!result.rowsAffected)throw Error('Register this email on BookTalk first.');console.log('Admin role granted. Refresh BookTalk.');await db.close()})().catch(e=>{console.error(e.message);process.exit(1)});

@@ -1,0 +1,17 @@
+const express=require('express'),session=require('express-session'),path=require('path'),crypto=require('crypto');
+const {init,q}=require('./config/schema');
+const app=express();
+const port=process.env.PORT||5000;
+if(process.env.NODE_ENV==='production'&&!process.env.SESSION_SECRET)throw Error('SESSION_SECRET required in production');
+if(process.env.NODE_ENV==='production')app.set('trust proxy',1);
+app.use(express.json({limit:'22mb'}));
+app.use(session({secret:process.env.SESSION_SECRET||crypto.randomBytes(32).toString('hex'),resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',maxAge:86400000}}));
+app.use('/api',(req,res,next)=>{if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.get('Origin')){try{if(new URL(req.get('Origin')).host!==req.get('host'))return res.status(403).json({message:'Invalid request origin'})}catch{return res.status(403).json({message:'Invalid request origin'})}}next()});
+app.use('/api/auth',require('./routes/authRoutes'));
+app.use('/api/books',require('./routes/bookRoutes'));
+app.use('/api/shelf',require('./routes/shelfRoutes'));
+app.use('/api',require('./routes/features'));
+app.use('/api',(req,res)=>res.status(404).json({message:'API route not found'}));
+app.use(express.static(path.join(__dirname,'../frontend')));
+app.use((err,req,res,next)=>{console.error(err.message);res.status(err.status===413?413:500).json({message:err.status===413?'PDF is too large. Maximum 15 MB.':'Request failed. Check the server terminal.'})});
+init().then(()=>app.listen(port,()=>console.log('BookTalk ready: http://localhost:'+port))).catch(e=>{console.error('Database startup failed:',e.message);process.exit(1)});
